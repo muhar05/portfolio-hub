@@ -1,0 +1,20 @@
+# Append this block to /etc/caddy/Caddyfile on your Ubuntu VPS, then run:
+#   sudo caddy validate --config /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+#
+# Prerequisites:
+#   - DNS A record: go.muharferdiansyah.my.id -> <VPS Public IP>
+#   - Docker stack running locally on 127.0.0.1:8080
+
+go.muharferdiansyah.my.id {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    reverse_proxy 127.0.0.1:8080
+}

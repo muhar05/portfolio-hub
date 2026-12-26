@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Vet, Unit & Integration Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: portfolio
+          POSTGRES_PASSWORD: portfolio_test_pass
+          POSTGRES_DB: portfolio_hub
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U portfolio -d portfolio_hub"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=3s
+          --health-retries=5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run unit tests with race detector
+        run: go test -race -v ./...
+
+      - name: Run integration tests
+        env:
+          TEST_DATABASE_URL: postgres://portfolio:portfolio_test_pass@127.0.0.1:5432/portfolio_hub?sslmode=disable
+          TEST_REDIS_ADDR: 127.0.0.1:6379
+        run: go test -race -tags=integration -v ./internal/integration/...
+
+  docker:
+    name: Verify Docker Build
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build --tag portfolio-hub:ci .

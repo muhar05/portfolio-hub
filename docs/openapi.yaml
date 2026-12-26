@@ -1,0 +1,279 @@
+openapi: 3.0.3
+info:
+  title: Portfolio Hub & Personal Link Tracker API
+  version: 1.0.0
+  description: >
+    Production Go backend for go.muharferdiansyah.my.id — combining a Redis-cached
+    recruiter link shortener & click tracker with dynamic portfolio endpoints
+    (rate-limited contact form & tracked CV downloads).
+
+servers:
+  - url: https://go.muharferdiansyah.my.id
+    description: Production (VPS Sumopod behind Caddy)
+  - url: http://localhost:8080
+    description: Local Development
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+    Link:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+          example: gst
+        target_url:
+          type: string
+          example: https://muharferdiansyah.my.id
+        label:
+          type: string
+          example: PT GST - Backend Engineer
+        notes:
+          type: string
+        is_active:
+          type: boolean
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CreateLinkInput:
+      type: object
+      required: [slug, target_url]
+      properties:
+        slug:
+          type: string
+          example: gst
+        target_url:
+          type: string
+          example: https://muharferdiansyah.my.id
+        label:
+          type: string
+          example: PT GST - Backend Engineer
+        notes:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+    UpdateLinkInput:
+      type: object
+      properties:
+        target_url:
+          type: string
+        label:
+          type: string
+        notes:
+          type: string
+        is_active:
+          type: boolean
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+    CreateContactInput:
+      type: object
+      required: [name, email, message]
+      properties:
+        name:
+          type: string
+          example: Budi Recruiter
+        email:
+          type: string
+          format: email
+          example: budi@company.com
+        subject:
+          type: string
+          example: Interview Invitation
+        message:
+          type: string
+          example: Hi Muhar, we would love to invite you for a backend interview.
+
+paths:
+  /healthz:
+    get:
+      summary: Health check (PostgreSQL & Redis)
+      tags: [Operations]
+      responses:
+        "200":
+          description: All dependencies healthy
+        "503":
+          description: One or more dependencies degraded
+
+  /{slug}:
+    get:
+      summary: Resolve short link & redirect (302)
+      description: Performs fast Redis lookup (fallback PostgreSQL), redirects with 302, and logs clicks asynchronously.
+      tags: [Links]
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+          example: gst
+      responses:
+        "302":
+          description: Redirect to target URL
+        "404":
+          description: Short link not found
+
+  /api/links:
+    post:
+      summary: Create custom short link
+      tags: [Admin - Links]
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLinkInput"
+      responses:
+        "201":
+          description: Created link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Link"
+        "400":
+          description: Validation error
+        "401":
+          description: Unauthorized
+        "409":
+          description: Slug already exists
+    get:
+      summary: List all short links
+      tags: [Admin - Links]
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Array of links
+        "401":
+          description: Unauthorized
+
+  /api/links/{slug}:
+    patch:
+      summary: Update short link & invalidate Redis cache
+      tags: [Admin - Links]
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLinkInput"
+      responses:
+        "200":
+          description: Updated link
+        "404":
+          description: Link not found
+    delete:
+      summary: Delete short link & invalidate Redis cache
+      tags: [Admin - Links]
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Link not found
+
+  /api/analytics:
+    get:
+      summary: Click, CV download, and contact analytics summary
+      tags: [Admin - Analytics]
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+            minimum: 1
+            maximum: 365
+      responses:
+        "200":
+          description: Aggregated analytics summary
+        "401":
+          description: Unauthorized
+
+  /api/contact:
+    post:
+      summary: Submit portfolio contact message (Redis rate-limited)
+      tags: [Portfolio]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateContactInput"
+      responses:
+        "201":
+          description: Message saved & alert queued
+        "400":
+          description: Validation error
+        "429":
+          description: Rate limit exceeded (max 3 per 15 minutes per IP)
+
+  /api/contacts:
+    get:
+      summary: List received contact messages
+      tags: [Admin - Portfolio]
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: List of contact messages
+        "401":
+          description: Unauthorized
+
+  /api/cv:
+    get:
+      summary: Download CV PDF & record download event
+      tags: [Portfolio]
+      responses:
+        "200":
+          description: PDF binary stream
+          content:
+            application/pdf: {}
+        "404":
+          description: CV file not configured or missing
