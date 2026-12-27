@@ -16,3 +16,6 @@ coverage.out
 # Personal CV file (mounted via volume in production)
 assets/cv/*.pdf
 !assets/cv/.gitkeep
+
+# Local/VPS database backups
+backups/
