@@ -43,6 +43,16 @@ Interactive OpenAPI documentation is served at `GET /docs` (raw spec at `GET /do
 | `GET` | `/api/analytics?days=30` | `X-API-Key` | Click, unique visitor, device, CV & contact stats |
 | `GET` | `/api/contacts` | `X-API-Key` | List received contact form messages |
 
+## Telegram Admin Bot Commands
+
+When `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set, the service runs a lightweight long-polling bot locked strictly to your `TELEGRAM_CHAT_ID`:
+
+- `/newlink <slug> <url|porto> [label...]` — Create a tracked short link directly from mobile (use `porto` as a shortcut for `https://muharferdiansyah.my.id`)
+- `/links` — List active short links
+- `/del <slug>` — Delete a short link & invalidate Redis cache
+- `/stats [days]` — View clicks, unique visitors, CV downloads, and contact totals (default 30 days)
+- `/help` — Show available commands
+
 ## Local Development
 
 ### Prerequisites

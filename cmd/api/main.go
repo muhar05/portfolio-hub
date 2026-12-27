@@ -88,6 +88,21 @@ func main() {
 	contactSvc := service.NewContactService(contactRepo, rateLimiter, workerPool, alertNotifier, cfg.IPHashSalt, logger)
 	cvSvc := service.NewCVService(cvRepo, workerPool, alertNotifier, cfg.CVFilePath, cfg.CVVersion, cfg.IPHashSalt, logger)
 
+	// Start interactive Telegram admin bot (locked to TELEGRAM_CHAT_ID) when credentials are set
+	botCtx, cancelBot := context.WithCancel(context.Background())
+	defer cancelBot()
+	if cfg.TelegramBotToken != "" && cfg.TelegramChatID != "" {
+		tgBot := notifier.NewTelegramBot(
+			cfg.TelegramBotToken,
+			cfg.TelegramChatID,
+			"https://go.muharferdiansyah.my.id",
+			linkSvc,
+			alertNotifier,
+			logger,
+		)
+		go tgBot.Run(botCtx)
+	}
+
 	router := transporthttp.NewRouter(transporthttp.RouterDeps{
 		Logger:           logger,
 		AllowedOrigins:   cfg.AllowedOrigins,
@@ -132,6 +147,9 @@ func main() {
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
+
+	// Stop Telegram bot polling first
+	cancelBot()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		logger.Error("graceful http shutdown failed", slog.String("error", err.Error()))
