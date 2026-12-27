@@ -51,6 +51,7 @@ When `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set, the service runs a lig
 - `/links` — List active short links
 - `/del <slug>` — Delete a short link & invalidate Redis cache
 - `/stats [days]` — View clicks, unique visitors, CV downloads, and contact totals (default 30 days)
+- `/digest` — Preview the automated weekly digest on demand (also sent automatically every Monday at 08:00 WIB)
 - `/help` — Show available commands
 
 ## Local Development

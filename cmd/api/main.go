@@ -88,7 +88,7 @@ func main() {
 	contactSvc := service.NewContactService(contactRepo, rateLimiter, workerPool, alertNotifier, cfg.IPHashSalt, logger)
 	cvSvc := service.NewCVService(cvRepo, workerPool, alertNotifier, cfg.CVFilePath, cfg.CVVersion, cfg.IPHashSalt, logger)
 
-	// Start interactive Telegram admin bot (locked to TELEGRAM_CHAT_ID) when credentials are set
+	// Start interactive Telegram admin bot & weekly digest (locked to TELEGRAM_CHAT_ID) when credentials are set
 	botCtx, cancelBot := context.WithCancel(context.Background())
 	defer cancelBot()
 	if cfg.TelegramBotToken != "" && cfg.TelegramChatID != "" {
@@ -101,6 +101,9 @@ func main() {
 			logger,
 		)
 		go tgBot.Run(botCtx)
+
+		weeklyDigest := notifier.NewWeeklyDigest(linkSvc, alertNotifier, logger)
+		go weeklyDigest.Run(botCtx)
 	}
 
 	router := transporthttp.NewRouter(transporthttp.RouterDeps{

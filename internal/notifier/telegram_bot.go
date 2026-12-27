@@ -169,6 +169,8 @@ func (b *TelegramBot) handleMessage(ctx context.Context, chatID, text string) {
 		reply = b.cmdDeleteLink(ctx, args)
 	case "/stats":
 		reply = b.cmdStats(ctx, args)
+	case "/digest":
+		reply = b.cmdDigest(ctx)
 	default:
 		reply = "Unknown command. Send /help to see available commands."
 	}
@@ -188,6 +190,7 @@ func (b *TelegramBot) helpText() string {
 		"<code>/links</code> — List all short links\n" +
 		"<code>/del &lt;slug&gt;</code> — Delete a short link\n" +
 		"<code>/stats [days]</code> — Analytics summary (default 30d)\n" +
+		"<code>/digest</code> — Preview weekly digest now\n" +
 		"<code>/help</code> — Show this help"
 }
 
@@ -314,4 +317,12 @@ func (b *TelegramBot) cmdStats(ctx context.Context, args []string) string {
 		}
 	}
 	return sb.String()
+}
+
+func (b *TelegramBot) cmdDigest(ctx context.Context) string {
+	summary, err := b.linkSvc.GetAnalytics(ctx, 7)
+	if err != nil {
+		return "Failed to generate weekly digest."
+	}
+	return FormatWeeklyDigest(summary)
 }

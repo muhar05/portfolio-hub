@@ -11,7 +11,7 @@ go.muharferdiansyah.my.id {
 
     header {
         X-Content-Type-Options "nosniff"
-        X-Frame-Options "DENY"
+        Content-Security-Policy "frame-ancestors 'self' https://muharferdiansyah.my.id http://localhost:3000"
         Referrer-Policy "strict-origin-when-cross-origin"
         -Server
     }
