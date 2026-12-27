@@ -88,22 +88,26 @@ func main() {
 	contactSvc := service.NewContactService(contactRepo, rateLimiter, workerPool, alertNotifier, cfg.IPHashSalt, logger)
 	cvSvc := service.NewCVService(cvRepo, workerPool, alertNotifier, cfg.CVFilePath, cfg.CVVersion, cfg.IPHashSalt, logger)
 
-	// Start interactive Telegram admin bot & weekly digest (locked to TELEGRAM_CHAT_ID) when credentials are set
+	// Start weekly digest & optional interactive Telegram command bot when credentials are set
 	botCtx, cancelBot := context.WithCancel(context.Background())
 	defer cancelBot()
 	if cfg.TelegramBotToken != "" && cfg.TelegramChatID != "" {
-		tgBot := notifier.NewTelegramBot(
-			cfg.TelegramBotToken,
-			cfg.TelegramChatID,
-			"https://go.muharferdiansyah.my.id",
-			linkSvc,
-			alertNotifier,
-			logger,
-		)
-		go tgBot.Run(botCtx)
-
 		weeklyDigest := notifier.NewWeeklyDigest(linkSvc, alertNotifier, logger)
 		go weeklyDigest.Run(botCtx)
+
+		if cfg.TelegramBotPolling {
+			tgBot := notifier.NewTelegramBot(
+				cfg.TelegramBotToken,
+				cfg.TelegramChatID,
+				"https://go.muharferdiansyah.my.id",
+				linkSvc,
+				alertNotifier,
+				logger,
+			)
+			go tgBot.Run(botCtx)
+		} else {
+			logger.Info("telegram command polling disabled (set TELEGRAM_BOT_POLLING=true with a dedicated bot token to enable)")
+		}
 	}
 
 	router := transporthttp.NewRouter(transporthttp.RouterDeps{

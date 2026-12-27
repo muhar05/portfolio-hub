@@ -25,8 +25,9 @@ type Config struct {
 	RedisPassword string
 	RedisDB       int
 
-	TelegramBotToken string
-	TelegramChatID   string
+	TelegramBotToken   string
+	TelegramChatID     string
+	TelegramBotPolling bool
 
 	CVFilePath string
 	CVVersion  string
@@ -55,8 +56,9 @@ func Load() (*Config, error) {
 		RedisAddr:        getEnv("REDIS_ADDR", "127.0.0.1:6379"),
 		RedisPassword:    os.Getenv("REDIS_PASSWORD"),
 		RedisDB:          redisDB,
-		TelegramBotToken: os.Getenv("TELEGRAM_BOT_TOKEN"),
-		TelegramChatID:   os.Getenv("TELEGRAM_CHAT_ID"),
+		TelegramBotToken:   os.Getenv("TELEGRAM_BOT_TOKEN"),
+		TelegramChatID:     os.Getenv("TELEGRAM_CHAT_ID"),
+		TelegramBotPolling: strings.EqualFold(getEnv("TELEGRAM_BOT_POLLING", "false"), "true"),
 		CVFilePath:       getEnv("CV_FILE_PATH", "./assets/cv/MUHAR_FERDIANSYAH.pdf"),
 		CVVersion:        getEnv("CV_VERSION", "latest"),
 		ShutdownTimeout:  10 * time.Second,

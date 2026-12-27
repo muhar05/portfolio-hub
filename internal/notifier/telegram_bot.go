@@ -93,7 +93,7 @@ func (b *TelegramBot) Run(ctx context.Context) {
 				b.logger.Info("telegram command bot stopped")
 				return
 			}
-			b.logger.Warn("telegram getUpdates failed, retrying", slog.String("error", err.Error()))
+			b.logger.Warn("telegram getUpdates failed, retrying", slog.String("error", strings.ReplaceAll(err.Error(), b.botToken, "[REDACTED]")))
 			select {
 			case <-ctx.Done():
 				return
